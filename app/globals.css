@@ -1,26 +1,87 @@
 @import "tailwindcss";
 
+/* One palette for the whole app. Tweak here, everything follows. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --canvas: #0a0e14;
+  --surface: #0f141d;
+  --sunken: #090d13;
+  --line: #1b2331;
+  --track: #26303f;
+  --ink: #e6edf3;
+  --muted: #93a3b8;
+  --dim: #64748b;
+  --accent: #7dd3fc;
+  --limit: #fbbf24;
+  --danger: #f87171;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-line: var(--line);
+  --color-track: var(--track);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-dim: var(--dim);
+  --color-accent: var(--accent);
+  --color-limit: var(--limit);
+  --color-danger: var(--danger);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+html,
+body {
+  background: var(--canvas);
+  color: var(--ink);
+}
+
+/* Mafs theme: same palette, quieter grid so the rectangles read first. */
+.MafsView {
+  --mafs-bg: var(--canvas);
+  --mafs-fg: #7d8ba1;
+  --mafs-origin-color: #2b3648;
+  --mafs-line-color: #2b3648;
+  --grid-line-subdivision-color: #131a24;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+.MafsView text {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Rectangles crossfade when n or the method changes; heights are tweened in JS. */
+@keyframes rect-fade {
+  from {
+    opacity: 0.2;
+  }
+  to {
+    opacity: 1;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  height: 14px;
+  width: 14px;
+  border-radius: 9999px;
+  background: var(--accent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 55%, transparent);
+  cursor: pointer;
+}
+
+input[type="range"]::-moz-range-thumb {
+  height: 14px;
+  width: 14px;
+  border: none;
+  border-radius: 9999px;
+  background: var(--accent);
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
