@@ -1,84 +1,56 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useReducer } from "react"
 import Controls from "@/components/controls"
 import Convergence from "@/components/convergence"
 import RiemannPlot from "@/components/riemann-plot"
-import { compileFn, referenceIntegral, riemannSum, type Method } from "@/lib/riemann"
-
-const METHODS = new Set<Method>(["left", "right", "midpoint", "trapezoid"])
+import { appReducer, encodeShared, initialAppState, parseShared } from "@/lib/machines"
+import { referenceIntegral, riemannSum } from "@/lib/riemann"
 
 export default function Home() {
-  const [expr, setExpr] = useState("x^2")
-  const [f, setF] = useState(() => compileFn("x^2"))
-  const [error, setError] = useState("")
-  const [a, setA] = useState(0)
-  const [b, setB] = useState(2)
-  const [n, setN] = useState(10)
-  const [method, setMethod] = useState<Method>("left")
-  const [ready, setReady] = useState(false)
+  const [state, dispatch] = useReducer(appReducer, initialAppState)
+  const { fn, a, b, n, method, phase } = state
+  const expr = fn.expr
+  const error = fn.status === "invalid" ? fn.error : ""
 
-  // Restore a shared view after mount (no hydration mismatch).
+  // boot → ready: apply the shared link once, after hydration.
   useEffect(() => {
-    const p = new URLSearchParams(window.location.search)
-    const num = (key: string) => {
-      const v = Number(p.get(key))
-      return p.has(key) && Number.isFinite(v) ? v : null
-    }
-    const q = p.get("f")
-    if (q) setExpr(q)
-    const pa = num("a")
-    const pb = num("b")
-    const pn = num("n")
-    const pm = p.get("m")
-    if (pa !== null) setA(pa)
-    if (pb !== null) setB(pb)
-    if (pn !== null) setN(Math.min(500, Math.max(1, Math.round(pn))))
-    if (pm && METHODS.has(pm as Method)) setMethod(pm as Method)
-    setReady(true)
+    dispatch({ type: "restore", shared: parseShared(new URLSearchParams(window.location.search)) })
   }, [])
 
-  // Compile lazily; keep the last good function so the graph never disappears mid-type.
+  // editing → settle: compile after typing stops. A failed compile keeps the
+  // last good function on screen (see fnReducer).
   useEffect(() => {
-    const t = setTimeout(() => {
-      try {
-        setF(() => compileFn(expr))
-        setError("")
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Invalid expression")
-      }
-    }, 250)
+    if (fn.status !== "editing") return
+    const t = setTimeout(() => dispatch({ type: "settle" }), 250)
     return () => clearTimeout(t)
-  }, [expr])
+  }, [fn])
 
+  // ready → persist: only ever write after the URL was read.
   useEffect(() => {
-    if (!ready) return
+    if (phase !== "ready") return
     const t = setTimeout(() => {
-      const p = new URLSearchParams({ f: expr, a: String(a), b: String(b), n: String(n), m: method })
-      history.replaceState(null, "", `?${p}`)
+      history.replaceState(null, "", `?${encodeShared(state)}`)
     }, 400)
     return () => clearTimeout(t)
-  }, [ready, expr, a, b, n, method])
+  }, [phase, state])
 
   const lo = Math.min(a, b)
   const hi = Math.max(a, b)
-  const sum = useMemo(() => riemannSum(f, lo, hi, n, method), [f, lo, hi, n, method])
-  const reference = useMemo(() => referenceIntegral(f, lo, hi), [f, lo, hi])
+  const sum = useMemo(() => riemannSum(fn.f, lo, hi, n, method), [fn.f, lo, hi, n, method])
+  const reference = useMemo(() => referenceIntegral(fn.f, lo, hi), [fn.f, lo, hi])
 
   return (
     <main className="min-h-dvh bg-[radial-gradient(1100px_520px_at_18%_-12%,#0e1a28_0%,var(--canvas)_58%)] text-ink">
       <div className="mx-auto grid max-w-[1500px] gap-4 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:px-6">
         <section className="relative overflow-hidden rounded-2xl border border-line">
           <RiemannPlot
-            f={f}
+            f={fn.f}
             a={a}
             b={b}
             n={n}
             method={method}
-            onBoundsChange={(na, nb) => {
-              setA(na)
-              setB(nb)
-            }}
+            onBoundsChange={(na, nb) => dispatch({ type: "bounds", a: na, b: nb })}
           />
           <div className="pointer-events-none absolute left-4 top-4 space-y-1 rounded-xl border border-line bg-canvas/85 px-3 py-2 backdrop-blur-sm">
             <h1 className="text-sm font-semibold tracking-tight text-ink">Riemann sums</h1>
@@ -94,24 +66,23 @@ export default function Home() {
           <Controls
             expr={expr}
             error={error}
-            onExpr={setExpr}
+            onExpr={(value) => dispatch({ type: "edit", expr: value })}
             a={a}
             b={b}
-            onA={setA}
-            onB={setB}
+            onA={(value) => dispatch({ type: "bounds", a: value, b })}
+            onB={(value) => dispatch({ type: "bounds", a, b: value })}
             n={n}
-            onN={setN}
+            onN={(value) => dispatch({ type: "n", n: value })}
             method={method}
-            onMethod={setMethod}
+            onMethod={(value) => dispatch({ type: "method", method: value })}
             sum={sum}
             reference={reference}
             onPreset={(p) => {
-              setExpr(p.expr)
-              setA(p.a)
-              setB(p.b)
+              dispatch({ type: "preset", expr: p.expr })
+              dispatch({ type: "bounds", a: p.a, b: p.b })
             }}
           />
-          <Convergence f={f} a={lo} b={hi} method={method} n={n} reference={reference} />
+          <Convergence f={fn.f} a={lo} b={hi} method={method} n={n} reference={reference} />
           <p className="px-1 text-[11px] leading-relaxed text-dim">
             Reference uses Simpson&apos;s rule over 2000 samples — a numeric stand-in for the exact integral, not a
             symbolic one. The link always holds the current view.

@@ -65,24 +65,23 @@ export default function Controls(props: Props) {
           className={`${field} ${error ? "border-danger/70 focus:border-danger focus:ring-danger/20" : ""}`}
           placeholder="e.g. x^2 + sin(x)"
         />
-        {error ? (
+        {error && (
           <p id="fn-error" className="font-mono text-xs text-danger">
             {error}
           </p>
-        ) : (
-          <div className="flex flex-wrap gap-1.5 pt-0.5">
-            {PRESETS.map((p) => (
-              <button
-                key={p.expr}
-                type="button"
-                onClick={() => onPreset(p)}
-                className="rounded-md border border-line px-2 py-1 font-mono text-[11px] text-muted transition hover:border-accent/50 hover:text-accent"
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
         )}
+        <div className="flex flex-wrap gap-1.5 pt-0.5">
+          {PRESETS.map((p) => (
+            <button
+              key={p.expr}
+              type="button"
+              onClick={() => onPreset(p)}
+              className="rounded-md border border-line px-2 py-1 font-mono text-[11px] text-muted transition hover:border-accent/50 hover:text-accent"
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3">

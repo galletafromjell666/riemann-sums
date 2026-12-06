@@ -2,13 +2,15 @@
 
 import { Coordinates, Line, Mafs, MovablePoint, Plot, Text } from "mafs"
 import { useEffect, useMemo, useRef, useState } from "react"
+import { rectTransition } from "@/lib/machines"
 import { rects, yRange, type Method, type Rect } from "@/lib/riemann"
 
 const CURVE = "#7dd3fc"
 const LIMIT = "#fbbf24"
 const EPS = 1e-9
 
-/** Sneaky: SVG path `d` can't be CSS-transitioned, so we lerp the heights in JS. */
+/** Sneaky: SVG path `d` can't be CSS-transitioned, so we lerp the heights in JS.
+ *  Which transition applies is decided by `rectTransition` (lib/machines.ts). */
 function useTweened(target: number[]) {
   const [shown, setShown] = useState(target)
   const shownRef = useRef(target)
@@ -17,16 +19,17 @@ function useTweened(target: number[]) {
 
   useEffect(() => {
     cancelAnimationFrame(raf.current)
-    if (shownRef.current.length !== target.length) {
-      setShown(target)
+    const plan = rectTransition(shownRef.current, target)
+    if (plan.kind === "snap") {
+      setShown(plan.to)
       return
     }
-    const from = shownRef.current
+    const from = plan.from
     const start = performance.now()
     const tick = (now: number) => {
       const k = Math.min(1, (now - start) / 180)
       const eased = 1 - Math.pow(1 - k, 3)
-      setShown(from.map((v, i) => v + (target[i] - v) * eased))
+      setShown(from.map((v, i) => v + (plan.to[i] - v) * eased))
       if (k < 1) raf.current = requestAnimationFrame(tick)
     }
     raf.current = requestAnimationFrame(tick)
